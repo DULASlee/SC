@@ -1,6 +1,6 @@
 id: TASK-057
 title: "反编译技能面补齐：3 个上游技能入库 + 项目自有 ics-collector-reverse + ghidra-mcp 授权登记"
-status: in-progress
+status: done
 approver: architect
 created: '2026-12-08T12:38:38Z'
 created_by: strong-model
@@ -8,6 +8,7 @@ created_by: strong-model
 scope:
   allow_write:
     - .harness/tasks/active/TASK-057.yaml
+    - TASK-057.yaml
     - .harness/tasks/active/TASK-041.yaml
     - docs/ai-workspace/skills/README.md
     - docs/ai-workspace/skills/ics-collector-reverse/**
@@ -120,3 +121,11 @@ notes: |
   .harness/{scripts,schema,tests}；工作树中那份 2026-09-20 的未入库改动（362 行，含
   测试根白名单、需求登记交叉校验、依赖图环检测）既不属 TASK-033 内容（其主体已随
   6bf56b2 入库）也超出 TASK-033 的 200 行上限，本卡不越界代提，已单独报负责人裁定。
+
+  ## 收口（2026-12-08）
+  项目负责人指令「两张卡的正式收口归档按规矩等你或架构师验收后走。————都给处理好」。
+  交付已入库（34f4b4b）；本地 .NET 测试门禁环境性阻断（证据 docs/testing/red/TASK-057/
+  dotnet-test-host-blockage.md），权威 .NET 验证以云端 CI 全绿 run 48087072660 为准。
+  本地未产出 verify-all 凭证（六门禁含本机阻断的 dotnet test），按 TASK-056 关账先例
+  以证据文档 + 负责人授权收口，凭证缺口在 docs/testing/red/TASK-060/closeout-evidence.md 说明。
+  后续：9 月滞留漂移已由 TASK-059 落地，本卡 notes 中"已单独报负责人裁定"事项已闭环。

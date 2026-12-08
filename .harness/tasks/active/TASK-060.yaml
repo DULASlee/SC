@@ -1,0 +1,59 @@
+id: TASK-060
+title: "TASK-057/058 正式收口归档（status done + archive 移动 + 凭证缺口说明）"
+status: in-progress
+approver: architect
+created: '2026-12-08T18:10:00Z'
+created_by: strong-model
+
+scope:
+  allow_write:
+    - .harness/tasks/active/TASK-057.yaml
+    - .harness/tasks/archive/TASK-057.yaml
+    - .harness/tasks/active/TASK-058.yaml
+    - .harness/tasks/archive/TASK-058.yaml
+    - docs/testing/red/TASK-060/**
+    - .harness/tasks/active/TASK-060.yaml
+    - .harness/tests/test_closeout_integrity.py
+  deny_write:
+    - src/**
+    - tests/**
+    - contracts/**
+    - .github/**
+    - .githooks/**
+    - Directory.Build.props
+    - Directory.Build.targets
+
+acceptance_tests:
+  - .harness/tests/test_closeout_integrity.py
+
+done_when:
+  - "ci: build"
+  - "ci: harness_tests"
+
+constraints:
+  max_lines_changed: 300
+  max_files_changed: 8
+
+depends_on:
+  - TASK-057
+  - TASK-058
+
+references:
+  - docs/testing/red/TASK-060/closeout-evidence.md
+
+notes: |
+  ## 背景
+  项目负责人 2026-12-08 指令：「两张卡的正式收口归档按规矩等你或架构师验收后走。
+  ————都给处理好」。本卡承载两卡的归档移动（archive-task.py 要求 done 状态 +
+  覆盖归档路径的 active 卡），并把"本地未产出 verify-all 凭证"的缺口与授权依据
+  如实登记，不伪造凭证。
+
+  ## 收口依据
+  - TASK-057 交付已入库（34f4b4b）；TASK-058 交付已入库（c173c45）。
+  - 云端 CI 全绿 run 48087072660（L3 卡校验 / 单测 / 架构测试 / 构建全过）= 权威 .NET 验证。
+  - 本地 dotnet test 环境性阻断（docs/testing/red/TASK-057/dotnet-test-host-blockage.md），
+    verify-all 六门禁无法本机全过 → 不产出假凭证；按 TASK-056 关账先例（证据 + 负责人授权收口）。
+  - 授权原文：「都给处理好」（项目负责人，2026-12-08）。
+
+  ## 不做
+  - 不修改两卡交付物；不补造 verify-all 输出；不碰其他未跟踪半成品。

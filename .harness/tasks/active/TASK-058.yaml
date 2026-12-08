@@ -1,6 +1,6 @@
 id: TASK-058
 title: "卡校验规则补现实：治理测试目录可作验收 + harness_tests 门禁名合法（根因解 L3 卡校验长期红灯）"
-status: in-progress
+status: done
 approver: architect
 created: '2026-12-08T14:52:17Z'
 created_by: strong-model
@@ -10,6 +10,7 @@ scope:
     - .harness/scripts/validate-task-card.py
     - .harness/tests/test_validate_task_card.py
     - .harness/tasks/active/TASK-058.yaml
+    - TASK-058.yaml
     - docs/ai-workspace/rules/lessons-learned.md
     - docs/testing/red/TASK-058/**
   deny_write:
@@ -64,3 +65,11 @@ notes: |
   ## 验收
   红态：已入库校验器对 TASK-053/058 等判红（证据 docs/testing/red/TASK-058/rule-reality-gap.md）。
   绿态：补丁后全部 active 卡 32/32 OK，新单测 14/14 OK，错名门禁与近似目录仍被拒。
+
+  ## 收口（2026-12-08）
+  项目负责人指令「两张卡的正式收口归档按规矩等你或架构师验收后走。————都给处理好」。
+  交付已入库（c173c45），云端 CI 全绿 run 48087072660（L3 卡校验/单测/架构测试全过）。
+  后续：9 月滞留漂移已由 TASK-059 落地（1a148c6），漂移版校验器已含本卡同款修复，
+  本卡成果未丢失；近似目录反放宽用例已随 TASK-059 补回。
+  本地未产出 verify-all 凭证（六门禁含本机阻断的 dotnet test），按 TASK-056 关账先例
+  以证据文档 + 负责人授权收口，凭证缺口说明见 docs/testing/red/TASK-060/closeout-evidence.md。
