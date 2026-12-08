@@ -1,0 +1,54 @@
+id: TASK-063
+title: "忽略本机 AI 工具状态与一次性脚本，防止误入仓库"
+status: in-progress
+approver: architect
+created: '2026-12-08T19:35:00Z'
+created_by: strong-model
+
+scope:
+  allow_write:
+    - .gitignore
+    - .harness/tests/test_local_state_ignored.py
+    - docs/testing/red/TASK-063/**
+    - .harness/tasks/active/TASK-063.yaml
+  deny_write:
+    - src/**
+    - tests/**
+    - contracts/**
+    - .github/**
+    - .githooks/**
+    - Directory.Build.props
+    - Directory.Build.targets
+
+acceptance_tests:
+  - .harness/tests/test_local_state_ignored.py
+
+done_when:
+  - "ci: harness_tests"
+  - "ci: build"
+
+constraints:
+  max_lines_changed: 200
+  max_files_changed: 5
+
+depends_on: []
+
+references:
+  - docs/testing/red/TASK-063/local-state-ignore-evidence.md
+
+notes: |
+  ## 背景
+  工作区长期出现本机 AI 工具状态与一次性脚本：.ecc/、.qoder/、opencode.json、
+  skills-lock.json、fix-skills-drift.bat。它们含机器路径、个人权限或本地记忆，
+  不是项目交付物，但根 .gitignore 未覆盖，导致 git status 噪声与误提交风险。
+
+  ## 修法
+  1. 在既有 AI/IDE 本机状态 section 增加 5 条精确规则，根文件用 / 锚定；
+  2. 新增 test_local_state_ignored.py，直接运行 git check-ignore 验证真实判定；
+  3. 同时断言项目文档不被忽略，防止规则过宽误伤交付物；
+  4. 不删除、不移动现有本机文件，只改变 Git 的跟踪判定。
+
+  ## 授权与边界
+  项目负责人 2026-12-08 指令：「请立即按你的分析妥善处理」。
+  本卡不处理三份待评审文档；本地 .NET 测试沿用已批准的环境性放行，
+  云端 CI 为权威结论。

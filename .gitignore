@@ -97,6 +97,11 @@ MZS01/
 .desk-switch/
 .opencode/
 .specstory/
+/.ecc/
+/.qoder/
+/opencode.json
+/skills-lock.json
+/fix-skills-drift.bat
 
 # 技能唯一源在 docs/ai-workspace/skills/，agent 目录只放 Junction。
 # Junction 不隔离 git（实测 git 会跟随链接递归），必须显式忽略，
