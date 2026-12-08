@@ -25,6 +25,10 @@ HARNESS_DIR = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = HARNESS_DIR / "schema" / "task-card.schema.json"
 ACTIVE_DIR = HARNESS_DIR / "tasks" / "active"
 
+# TASK-058: 治理类任务的验收测试在 .harness/tests/（云端 L3 Harness Tests 任务实跑该目录）。
+# 按前缀严格匹配，近似目录（如 .harness/testsX/）不得借道通过。
+ALLOWED_TEST_ROOTS = ("tests/", ".harness/tests/")
+
 
 def _collect_declarations(node, prefix=""):
     """收集 json schema 中显式声明的字段路径（含嵌套 object + 数组 items）。"""
@@ -102,15 +106,21 @@ def validate_card(card_path, schema):
     # 2.3 acceptance_tests 必须落在测试工程目录下
     # 适配本项目布局：测试工程名是 *.Tests/（如 GenCollector.Tests/），
     # 而不是集中式 tests/ 目录。架构师原始规则需放宽。
+    # TASK-058：允许根追加 .harness/tests/——云端 L3 Harness Tests 任务实跑该目录，
+    # 规则必须能表达这个现实；前缀严格匹配，近似目录不借道。
     for t in card["acceptance_tests"]:
-        if not (t.startswith("tests/") or ".Tests/" in t):
-            errors.append(f"acceptance_tests must start with tests/ or live in a *.Tests/ project: {t}")
+        if not (t.startswith(ALLOWED_TEST_ROOTS) or ".Tests/" in t):
+            errors.append(
+                "acceptance_tests must start with tests/ or .harness/tests/ "
+                "or live in a *.Tests/ project: " + t)
 
     # 2.4 done_when 里不能有未定义的 gate
     valid_gates = {
         "build", "test", "acceptance_tests", "coverage_diff",
         "mutation_test", "contract_consistency", "no_generated_code_modified",
         "architecture_tests",
+        # TASK-058: 云端 L3 Harness Tests 任务对应的门禁名
+        "harness_tests",
     }
     for cond in card["done_when"]:
         gate = cond.replace("ci: ", "").strip()

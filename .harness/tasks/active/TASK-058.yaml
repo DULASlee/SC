@@ -1,0 +1,66 @@
+id: TASK-058
+title: "卡校验规则补现实：治理测试目录可作验收 + harness_tests 门禁名合法（根因解 L3 卡校验长期红灯）"
+status: in-progress
+approver: architect
+created: '2026-12-08T14:52:17Z'
+created_by: strong-model
+
+scope:
+  allow_write:
+    - .harness/scripts/validate-task-card.py
+    - .harness/tests/test_validate_task_card.py
+    - .harness/tasks/active/TASK-058.yaml
+    - docs/ai-workspace/rules/lessons-learned.md
+    - docs/testing/red/TASK-058/**
+  deny_write:
+    - src/**
+    - tests/**
+    - contracts/**
+    - .github/**
+    - .githooks/**
+    - .harness/schema/**
+    - Directory.Build.props
+    - Directory.Build.targets
+
+acceptance_tests:
+  - .harness/tests/test_validate_task_card.py
+
+done_when:
+  - "ci: harness_tests"
+  - "ci: build"
+
+constraints:
+  max_lines_changed: 200
+  max_files_changed: 6
+
+depends_on: []
+
+references:
+  - docs/testing/red/TASK-057/dotnet-test-host-blockage.md
+
+notes: |
+  ## 背景（根因，不是症状）
+  已入库校验器与云端验证方式对不上：云端有 L3 Harness Tests 任务在跑 .harness/tests/，
+  但校验器 2.3 只认 tests/ 与 *.Tests/，valid_gates 也不含 harness_tests。
+  后果：凡把治理测试登记为验收的卡都判红，已在库四张（TASK-053/054/055/056），
+  L3 卡校验自 2026-10 起长期红灯（最近一次 run 48084986706 仍红）。
+  此前 TASK-057 的处置是绕开（改用 .NET 工程作锚），属止血，本卡修规则本身。
+
+  ## 授权依据
+  项目负责人 2026-12-08 会话指令原文：「那你必须从根因上解决问题啊，你每次都从表面解决，
+  不合理啊」。同会话此前已批准技能面提交（原话「批准」）。
+
+  ## 修法（最小弥合，不长出第二套判据）
+  1. 2.3 允许根追加 .harness/tests/（前缀严格匹配，.harness/testsX/ 不借道）；2. valid_gates 追加 harness_tests；
+  3. 单测钉死四件事：真路径放行 / 近似目录被拒 / 新门禁名放行 / 错名门禁被拒。
+  不改 schema：done_when 模式已容纳 harness_tests，acceptance_tests 为自由字符串。
+
+  ## 不做与边界
+  - 不回改四张旧卡：规则修正后其现有写法即合法（判据见红绿证据），历史卡不回改。
+  - 不提交工作树中 2026-09-20 的未入库漂移：其内容（测试根白名单同时含需求登记交叉校验、
+    依赖图、共享测试检出等）远超本卡所需，且依赖未入库的登记目录，另案处理。
+  - 不碰其他并行会话半成品；不改 CI 工作流。
+
+  ## 验收
+  红态：已入库校验器对 TASK-053/058 等判红（证据 docs/testing/red/TASK-058/rule-reality-gap.md）。
+  绿态：补丁后全部 active 卡 32/32 OK，新单测 14/14 OK，错名门禁与近似目录仍被拒。
