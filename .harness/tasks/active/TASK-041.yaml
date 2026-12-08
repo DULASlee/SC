@@ -64,3 +64,12 @@ notes: |
   边界：不改 skills_dir（不动 .harness/dispatch.yaml）；不批量迁移 skills；
   不写 skill 规范；不做质量评估；不碰 .harness/scripts/**。
   铁律 15（执行器链路 canary）：本卡不触 executor_argv/执行机器，无需 probe。
+  ---
+  更正注记（2026-12-08，TASK-057）：本卡 notes 原写「文件系统层 Junction，不入 git
+  （git 不跟随 junction…）」——该机制假设**实测为假**。Windows Junction 被 git 当目录递归，
+  `git add -An -- .agents` 会逐个列出 junction 背后的真实文件；指向仓库外的 junction
+  更会把第三方内容整体导入仓库。junction 只解决"唯一源 + 多入口暴露"，**不隔离版本管理**。
+  补救：`.gitignore` 已加 `/.agents/`（见 TASK-057）；后续任何以 junction 实现的"不入 git"
+  假设，落卡前必须先跑 `git add -An <链接目录>` 干跑证伪。
+  同时补齐：本卡授权面只登记了 4 个 junction 路径，后续补装的 protocol-reverse-engineering /
+  anti-reversing-techniques 与项目自有 ics-collector-reverse 由 TASK-057 登记。

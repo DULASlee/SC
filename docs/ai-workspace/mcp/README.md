@@ -122,3 +122,128 @@ DSH 自带官方客户端包 `@deepseek-ai/dsh-mcp-client`，每个 MCP server �
   确认到 stderr（如 `[jqkj-search-mcp] ready, tools: doc, sym, outline, find, index`），
   让 `failOnStartupError` 与启动日志钩子有显式信号可抓。自检失败与 ready 信号是
   一正一反两条显式路径，杜绝"起来了但不知道起了"。
+
+## ghidra-mcp（已接入，2026-12-08）
+
+上游：[bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp) v7.1.0（Ghidra 扩展 jar，216 tools）
++ Python bridge `bridge-mcp-ghidra` v1.30.0（MCP↔HTTP 多路复用，200 个 REST 端点分 17 组）。
+
+**两进程架构**（决定排障顺序，不要误认为一个进程）：
+
+```
+agent ──stdio──> bridge-mcp-ghidra.exe ──HTTP 127.0.0.1:8089──> GhidraMCP headless server (Java)
+                 （Qoder/dsh 直接管理的子进程）                  （需手动启动，不是 MCP 子进程）
+```
+
+Java 侧不在 MCP 进程树里：bridge 起来了但 Java 没起 → **工具列表照样出现、调用全失败**。
+这正是本项目 2026-09-20 "223MB 索引 0 调用"事故的同一故障域，因此 Java 启动脚本必须显式跑。
+
+### 前置运行时（本次升级）
+
+| 组件 | 要求 | 本机 |
+|---|---|---|
+| Ghidra | 12.2+ | `F:\JQKJ\.tools\ghidra\ghidra_12.2_PUBLIC`（138 jars / 5459 文件 / 866MB，**实体目录**，非 Junction；2026-12-08 从 `C:\Ghidra` 搬入，见下"安装位"） |
+| Java | **25+**（不是 README 徽章写的 21——实测 `analyzeHeadless.bat` 报 "JDK 25+ could not be found"） | `F:\tools\jdk25\jdk25.0.5_1`（Corretto 25.0.5.1） |
+| GhidraMCP 扩展 | 装到 `%APPDATA%\ghidra\ghidra_12.2_PUBLIC\Extensions\GhidraMCP\lib\` | `GhidraMCP-7.1.0.jar` |
+| Python bridge | `uv tool install ./ghidra_mcp_bridge-7.1.0-py3-none-any.whl` | `C:\Users\admin\.local\bin\bridge-mcp-ghidra.exe` |
+
+`support\launch.properties` 的 `JAVA_HOME_OVERRIDE` 已指到 JDK 25（`F:/tools/jdk25/jdk25.0.5_1`），
+否则 Ghidra 会继续挑系统默认 JDK 24 而拒绝启动。
+
+### 安装位（2026-12-08 搬迁后）
+
+与 12.1.3 统一到项目盘：`F:\JQKJ\.tools\ghidra\`（`.tools/` 已 gitignore，属构建产物）。
+`C:\Ghidra\` 只留安装物料（`GhidraMCP-7.1.0.zip`、`ghidra_mcp_bridge-7.1.0-py3-none-any.whl`、
+`README-ghidra-mcp.md`、`entrypoint.sh`），12.2 实体目录已删除。
+
+搬迁做法（下次换大版本照此顺序，**不要**先删源）：
+`[IO.Directory]::Delete($link,$false)` 删 Junction 入口（先判 `ReparsePoint`，防止把实体目录当链接删）
+→ `MSYS2_ARG_CONV_EXCL='*' robocopy <src> <dst> /E /XJ /COPY:DAT /DCOPY:DAT /R:1 /W:1`
+（`/XJ` 排除链接点、Git Bash 不加 `MSYS2_ARG_CONV_EXCL` 会把 `/E` 改写成 `E:/` 报 Invalid Parameter）
+→ 复验 jar 数与 `analyzeHeadless.bat` 存在 → 重启服务跑一次完整反编译 → 确认输出一致后才删源。
+
+本次复验证据：138 jars / 5459 文件 / 866.48MB / 0 失败（robocopy exit 1 = 成功），
+9 秒完成；搬迁后 `import_file` 仍 595 函数、`force_decompile(10001000)` 输出与搬迁前逐字节一致。
+
+### 启动服务（`.tools\bin\ghidra-mcp-headless.ps1`，`.tools/` 已 gitignore，故脚本内容在此留底）
+
+```powershell
+$ghidraHome = if ($env:GHIDRA_HOME) { $env:GHIDRA_HOME } else { 'F:\JQKJ\.tools\ghidra\ghidra_12.2_PUBLIC' }
+$javaExe    = if ($env:GHIDRA_MCP_JAVA) { $env:GHIDRA_MCP_JAVA } else { 'F:\tools\jdk25\jdk25.0.5_1\bin\java.exe' }
+$port       = if ($env:GHIDRA_MCP_PORT) { $env:GHIDRA_MCP_PORT } else { '8089' }
+$extJar     = Join-Path $env:APPDATA 'ghidra\ghidra_12.2_PUBLIC\Extensions\GhidraMCP\lib\GhidraMCP-7.1.0.jar'
+$jars = @($extJar)
+foreach ($group in @('Framework','Features','Processors')) {
+    $jars += Get-ChildItem -Path (Join-Path $ghidraHome "Ghidra\$group\*\lib\*.jar") -File | ForEach-Object { $_.FullName }
+}
+$javaArgs = @(('-Dghidra.home=' + $ghidraHome), ('-Dapplication.name=GhidraMCP'), '-Dfile.encoding=UTF-8',
+              '-classpath', ($jars -join ';'), 'com.xebyte.headless.GhidraMCPHeadlessServer', '--port', $port)
+& $javaExe @javaArgs
+```
+
+classpath 组合法取自上游 `docker/entrypoint.sh`。**Windows 陷阱**：`-Dghidra.home=$path` 直接拼在
+命令行上会被 PowerShell 参数解析拆坏（实测得到 `ClassNotFoundException: /home=F:\JQKJ\/tools\...`），
+必须放进数组再用 `@` 展开；`-Dfile.encoding=UTF-8` 按项目 Windows 编码铁律加上。
+
+### Qoder 侧注册（已生效，user 作用域）
+
+```json
+{ "mcpServers": { "ghidra-mcp": {
+    "command": "C:\\Users\\admin\\.local\\bin\\bridge-mcp-ghidra.exe",
+    "args": ["--transport", "stdio"],
+    "env": { "GHIDRA_MCP_URL": "http://127.0.0.1:8089" } } } }
+```
+
+### dsh 侧挂载段（按需启用；与 Qoder 各起一个 bridge 子进程，Java 服务复用同一个 8089）
+
+```yaml
+- id: mcp-ghidra-mcp
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: ghidra-mcp
+    transport: stdio
+    command: 'C:\Users\admin\.local\bin\bridge-mcp-ghidra.exe'
+    args: ['--transport', 'stdio']
+    env:
+      GHIDRA_MCP_URL: 'http://127.0.0.1:8089'
+    failOnStartupError: true
+```
+
+挂前照旧回答"desktop 侧 MCP 由谁管"：Qoder 已注册同一 server，dsh headless 侧再挂 = 多一个
+bridge 进程（Python，几 MB，只占 HTTP 客户端），**不会**双份 Ghidra 索引；Java 服务是共享的。
+bridge 支持多实例（`list_instances`/`connect_instance`），需要并行分析多个二进制时再开第二个 Java 端口。
+
+### 三层连通性验证结果（2026-12-08 实测，全通）
+
+1. **进程/插件加载**：Java 侧日志 `Ghidra initialized in headless mode` +
+   `Registered 201 REST API endpoints`；`/mcp/health` 回
+   `plugin_version 7.1.0 / ghidra_version 12.2 / java_version 25.0.5.1 / connected true`。
+2. **工具注册**：Qoder 侧 `status: ready`，`mcp__ghidra-mcp__*` 77 个工具（lazy 模式，见下）。
+3. **协议握手 + 合法返回**：`force_decompile(GetAlmStatus)` 返回带 C++ 签名还原的 C 伪代码
+   （`CMelLt::GetAlmStatus` / `_ALM_STATUS_` / 修饰名 `?GetAlmStatus@CMelLt@@UAEKPAU_ALM_STATUS_@@@Z`），
+   目标 `DHH04\MknEdmRm1201.dll`；`import_file` + 自动分析 22 秒出 595 个函数。
+
+### lazy 工具分组（这是选型时最被低估的价值）
+
+默认只暴露 77 个工具（`program` 34 + `function` 23 + `listing` 13 + 7 个控制工具），其余按组
+`load_tool_group` 动态加载，共 200：analysis 21、datatype 33、xref 8、documentation 11、
+project 11、server 18、emulation 2、malware 5、comment 4、symbol 4、decompile-tree 6、utility 3、
+headless 3、getter 1。直接 `--no-lazy` 把 200 个塞进上下文会挤掉真正的分析预算；
+`--no-lazy` 对 Gemini 类客户端还会被 400 拒绝。
+
+### 安全姿态（已实测，不是照抄 README）
+
+- 绑定 `127.0.0.1`、无 token —— 单机开发场景可接受；一旦改 `GHIDRA_MCP_BIND_ADDRESS`
+  到非回环，服务端会**拒绝启动**直到设 `GHIDRA_MCP_AUTH_TOKEN`。
+- `run_script_inline` / `run_ghidra_script`（对 Ghidra 进程执行任意 Java）默认关闭，实测返回
+  `Script execution disabled. Set GHIDRA_MCP_ALLOW_SCRIPTS=1 ...`。**保持关闭**：
+  本项目 AI 配置入仓，开了就等于给每个 agent 一条本机任意代码执行通道。
+- `GHIDRA_MCP_FILE_ROOT` 未设 = 不做路径收敛。若将来把该 MCP 暴露给不受信会话，设成仓库根目录。
+
+### 陷阱：Ghidra 拒绝以点开头的路径元素
+
+`create_project` 用 `parentDir=F:/JQKJ/.tools/ghidra-mcp-test` 失败，真实异常是
+`IllegalArgumentException: Path element starting with '.' is not permitted`
+（`NamingUtilities.checkName`），而 HTTP 只回 `{"error":"Failed to create project"}`——
+**REST 错误体不含原因，必须翻 Java 侧日志**。Ghidra 项目目录不能落在 `.tools/`、`.local/`
+这类点前缀目录下；本项目所有 Ghidra 工程请放无点路径（如 `%LOCALAPPDATA%\Temp\...`）。

@@ -91,3 +91,14 @@ MZS01/
 
 # python caches everywhere
 **/__pycache__/
+
+# AI/IDE 工具本机状态目录（合计约 267MB，非仓库产物；发现依据见 TASK-057 notes）
+.ai-memory/
+.desk-switch/
+.opencode/
+.specstory/
+
+# 技能唯一源在 docs/ai-workspace/skills/，agent 目录只放 Junction。
+# Junction 不隔离 git（实测 git 会跟随链接递归），必须显式忽略，
+# 否则同一内容会以"唯一源 + 链接副本"双路径入库。
+/.agents/

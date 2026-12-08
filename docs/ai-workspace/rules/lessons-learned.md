@@ -59,7 +59,17 @@
 - [dsh-skill][2026-09-20] 修复路径不是 Junction、不是复制、不是新写 plugin——`customSkillDirs: z.array(z.string()).default([]]` 是 schema 接受的字段（src/index.ts line 84-100），在 `cordis.patch.yml` 给 `@deepseek-ai/dsh-skill-filesystem` 加 `config.customSkillDirs` 即可让 fs provider 扫任意目录。但 web-app bundle 把 base 的 host-plane `skill-filesystem` 和 `tool-skill` 都 `disabled: true` 了（`web-app/cordis.patch.yml` line 410-411），由每个 agent preset 接管（standard preset `agent.cordis.yml` line 80-87 默认挂 `skill-filesystem` 无 config）→ 正确做法是改 preset（复制 standard 到 `<dshHome>/.agent-presets/` 加 `customSkillDirs`），不是改 cordis.patch.yml
 - [dsh-mcp][2026-09-20] DSH MCP 接入也是 plugin-driven。`@deepseek-ai/dsh-mcp-client` 是官方包，每个 server 一个 entry，`cordis.patch.yml` 里写 `id + name + config`。**没有 MCP auto-discovery**：磁盘上有没有二进制、有没有索引，跟能不能被调用无关。codebase-memory-mcp 装了 223MB 索引但 0 次调用的真相 = 该 MCP 没作为 plugin 加载。MCP 工具命名 `mcp__<serverName>__<tool>`
 - [dsh-skill][2026-09-20] **superseded** 第 45 行（"列表不全→手动翻 `~/.config/opencode/skills/`"）：DSH skill 不读那条路径，整条 lesson 来自 OpenCode 经验不适用于 DSH。superseded 第 55 行（"搜 skill 不要漏 `~/.minimax/skills/`"）：DSH 没有那条路径，整条都是 OpenCode 残留。新 SOP：DSH 装 skill 改 `<dshHome>/.agent-presets/<name>/agent.cordis.yml` 的 `skill-filesystem` config；DSH 装 MCP 改 `cordis.patch.yml` 加 mcp-client entry；不要去翻文件系统候选目录
+- [TASK-053] 任务卡生成器三缺口（depends_on 悬空 / 归档 ID 复用 / 清单内重复 ID 部分落盘）靠「preflight 整批校验」统一修：先扫一遍整份 manifest 的引用完整性，任何错误直接退出 1，绝不逐条写——原版「先 build_card 再写盘」的循环是部分落盘根因
+- [TASK-053] depends_on 校验的 known 集 = active 现有 + manifest 准备创建的（并集），允许同批前向引用（如 A.depends_on=[B] 且清单也创建 B）；不要只查 active 否则「A 建 B，B 依赖 A」互相拆死
+- [TASK-053] 生成器与校验器对 allow/deny 的语义不一致是个潜在坑：validate-task-card.py 用 `set.issubset()` 做字面包含检查（`.harness/scripts/x.py` ⊄ `{.harness/**}`，因为 `/**` 当字面字符串看），校验器放过；glob-aware 的 `deny_covers` 则会判定吞掉。test_gen_task_cards_integrity.py 的 `test_generated_card_has_no_allow_deny_overlap` 走的是 glob-aware 语义，与现网校验器不一致——本卡不引入「拒绝 overlap」以免打破 smoke 回归，architect 后续决定如何统一
+
 <!-- 新增经验追加在上方，格式保持一致 -->
+
+- [harness-six][2026-09-21] 六问先取证再定案 → RUNS15行/PIPELINE缺失/登记空表/并发1/生成器挂1条五项实测与“判定为零”一致；实现顺序先判定后编排，一字段一账本收敛复杂度
+
+- [harness-simple][2026-09-21] 用户嫌实现脆弱复杂要单纯思想 → 对策是“讲法与做法”分两篇：极简总纲只留一句话四词，复杂收进底层对照表；新功能凡不能用四词讲清即不进底座
+
+- [harness-doc][2026-09-21] 中文架构说明书直接 Write 到 docs/architecture/ → 必须用纯中文文件名，否则“固定架构文件夹+中文命名”要求落空；三路并行取证（脚本/卡治理/商用评估）后再写，避免文档断言无码可依
 
 - [skill-install][2026-09-19] 用 
 px skills add 等外部 CLI 安装 skill 时，CLI 默认把**实体副本**写进 .agents/skills/——直接违反 AGENTS.md 唯一源铁律。正确流程：安装后立即 (1) 把实体移入 docs/ai-workspace/skills/<name>/（SKILL.md + LICENSE + ORIGIN.md，含 SHA256 字节比对）(2) 将 .agents/skills/<name> 删除并重建为 Junction 指向唯一源 (3) skills-lock.json 留在仓库根目录供 CLI 读取。坑：
@@ -101,4 +111,15 @@ px skills update 会用实体副本覆盖 Junction，更新后必须复查 LinkT
 - [git-hygiene][2026-09-21 复盘][自纠] pathspec 提交失败后改用无 pathspec 提交，把前会话遗留的两个已暂存"A"文件一并带入（TASK-024 教训第三次变体复现）→ 无 pathspec 提交前必须逐行核对 `git status --porcelain` 首列（A/M/D 皆为暂存面），新文件先 `git add` 再带 pathspec 提交
 - [retire-scope][2026-09-21] 写"退役旧链"类施工卡前，先 rg 全仓找**断言旧架构的既有测试**：断言方（如 test_gates）必须进同一卡 allow_write，否则只能死代码过渡（运行时目标达成、物理删除挂 FOLLOW-UP）——删除函数 = 改测试语义，铁律 4（禁删测试掩盖）+ 卡片 scope 双重红线
 - [single-source][2026-09-21] 前一阶段为"先跑通"登记的簿（sessions/），在后续阶段确立唯一事实源（ownership/）时必须**吸收**：旧路径删除、所有读方、旧卡测试三份全部进同一卡 allow——并行留两处 = §7.1 双事实源违例；卡片起草时漏列迁移测试，提交当场变越权（补列后透明提交）
+- [skill-search][2026-12-08] 盘点 RE skills 时发现 ctf-reverse/ctf-malware/binary-analysis-patterns 是**指向已删 `~/.minimax/skills` 的死链**（两跳：`~/.qoder|.claude/skills → ~/.agents/skills → minimax`），"仓库里有 skill"≠"agent 能调用"。根因早在本文件第 55 行（2026-09-21 标 deprecated）就写明了，却三年没人拆链 → **废止一条路径时必须同轮 sweep 仍在使用它的链接/配置**，只写教训不改状态 = 潜伏缺陷；skill 可用性以 `<available_skills>` 实测列表为准，不看目录存在
+- [skill-search][2026-12-08] 判"高星 skill 是否可信"不能只看 star：用 `gh api` 取 contributors/forks/created_at + license SPDX + 仓库体积四项交叉。本次否决理由分别是 license `NOASSERTION`（法律不可用）、仓库 3.2GB（与 skill 体量不成比例）、方向是防御性反逆向（与我们的取证目标相反）；star 与提交者数失衡（万 star/个位数 contributor）即视为刷量
+- [mcp][2026-12-08] ghidra-mcp 是**两进程**（Qoder 管的 Python bridge + 需手动启动的 Java HTTP:8089）：Java 没起时 77 个工具照样注册、调用才失败 = 09-20"223MB 索引 0 调用"同一沉默失败家族。启动脚本与三层判定写进 `docs/ai-workspace/mcp/README.md`，并把 `/mcp/health` 的 `endpoint_count` 当"服务真起来"的硬证据（本次实测 201）
+- [version-floor][2026-12-08] 依赖版本下限禁用 README 徽章推断：ghidra-mcp 徽章写 Java 21，我据此以为 JDK 24 够用，实测 `analyzeHeadless.bat` 报 "JDK 25+ could not be found" → 版本门槛一律跑一次目标工具拿报错原文，勿拿 badge/文档当判据
+- [ghidra][2026-12-08] Ghidra 拒绝任何以 `.` 开头的路径元素（`NamingUtilities.checkName`），且 REST 侧只回 `{"error":"Failed to create project"}` 不含原因，真异常在 Java 进程日志里 → Ghidra 工程目录不得落在 `.tools/`/`.local/` 下；诊断 REST 失败第一动作是翻服务端日志，不是换参数重试
 
+- [junction-git][2026-12-08] **Junction 不等于"不入 git"**：TASK-041 卡内记录的前提"git 不跟随 junction"实测为假——`.agents/` 未被 `.gitignore` 覆盖，`git add -An -- .agents` 逐个列出 junction 背后的真实文件（同内容会以"唯一源 + junction 副本"两条路径入库；指向仓库外的 junction 更会把第三方内容整体导入）→ 用 junction 做唯一源暴露时，必须同时把 agent 目录写进忽略清单，并每季度用 `git add -An` 干跑复核；卡片里写的机制假设要跑一次证伪，不是当已知事实引用
+- [skill-load][2026-12-08] skill"可用"要两条独立证据 + 一条阴性对照：`<available_skills>` 里出现（agent 侧真读到）+ 项目自带 `.harness/scripts/skills.py::load_skill_texts` 能取到正文（派发注入侧能读）+ 故意传一个不存在的名字确认它会 MISS（否则"7/7 成功"可能只是断言失效）。本次 7 个 RE/记忆技能全过，`nonexistent-skill-zz` 正确 MISS
+- [protocol-re][2026-12-08] 反编译里看到可疑常量**不能只凭发送侧就定语义**：`MknEdmRm1201.dll` 发包写 `*(ushort*)buf=0xcdcd`，而 `0xCDCD` 恰是 MSVC 调试堆的未初始化填充值——单看这一条既可能是帧魔数也可能是调试残留。定性证据在**消费侧**：拆帧函数显式比对 `0xcdcd` 且不符即报错，才确认是魔数 → 常量语义必须找到读它的那段代码；顺带注意 `len>>2` + `len&3` 这类写法是"按字拷+补尾"的拷贝惯用法，不是两个长度字段
+- [dotnet-test-env][2026-12-08] `dotnet test` 崩在 testhost 打开父进程句柄（`Win32Exception(5)` @ `ProcessHelper.SetExitCallback`）时，别从"包版本太老/父 PID 竞态"入手，三条对照 30 秒定性：① 手工直接起 `testhost.exe` 分别喂活着的 explorer PID、启动者自身 PID、PID 0、不存在的 PID——**不存在的 PID 反而不报错**，即与 stale-PID/复用无关；② 用同血统自建 net8 apphost 探针打开同一批目标（全 OK）→ 限制是**按映像**生效，不是 .NET 通病也不是 Git Bash(cygwin) 进程对象 DACL；③ 计划任务干净登录会话跑同一条命令 → 故障形态变成"testhost 300s 不回连"，说明与 agent shell 无关。本机在跑的候选拦截层：`Huawei\PCManager\HwOs2EC10x64.sys`(Running) + `360DesktopLite64`(进程在、服务已停)；停用/加排除需管理员，**不擅自停安全服务**，证据落 `docs/testing/red/TASK-057/dotnet-test-host-blockage.md` 交负责人拍板
+- [test-verdict][2026-12-08] 判 harness 套件红绿必须带 `PYTHONUTF8=1`：不带时 10 个用例因管道下 stdout 退化为 cp1252 打不出中文而 `UnicodeEncodeError`，是本地控制台现象（AGENTS 规则 3 同源），CI 不复现——裸跑就下"测试挂了"会把环境记账成代码账。另：残留失败先查**失败文件在不在 HEAD**，`git status --porcelain` 显示 `??` 的是并行会话半成品（本次 `gen-task-cards.py` 及其测试），不入本卡账也不阻塞本卡 CI
+- [windows-portmap][2026-12-08] Win11 + Hyper-V/WinNAT（本机有 `docker-users` 组）会把动态端口区间 49152–65535 切成保留块（实测 49727–49826、50000–50159、50289–50388、50599–50698），在块内 `bind` 直接 `WSAEACCES(10013)` → 任何依赖临时端口的自研/第三方进程（vstest 的 testhost 回连即此类）出问题，第一步 `netsh int ipv4 show excludedportrange protocol=tcp` 与动态区间对照，别急着怀疑防火墙或杀软
