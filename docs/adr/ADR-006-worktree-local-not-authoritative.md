@@ -2,7 +2,7 @@
 
 - 状态：已接受
 - 日期：2026-09-21
-- 关联：docs/superpowers/plans/2026-09-20-parallel-session-isolation-plan-v1.1.md §4/§10；评审报告 A1/A5
+- 关联：docs/superpowers/plan/2026-09-20-parallel-session-isolation-plan-v1.1.md §4/§10；评审报告 A1/A5
 
 ## 背景
 并行会话改造评审中确认：运行账本集中于主树 .harness/runs/（双账本 RUNS/PIPELINE），

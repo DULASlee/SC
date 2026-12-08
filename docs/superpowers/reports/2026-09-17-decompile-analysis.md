@@ -415,7 +415,7 @@ F:\JQKJ\
 
 ## 9. 元数据
 
-- **实施计划**：`docs/superpowers/plans/2026-09-17-decompile-toolchain-install.md`
+- **实施计划**：`docs/superpowers/plan/2026-09-17-decompile-toolchain-install.md`
 - **本次会话使用的 skills**：`brainstorming` / `writing-plans` / 已挂载的 `binary-analysis-patterns` / `ctf-reverse` / `ctf-malware`
 - **总耗时**：约 90 分钟（含 Ghidra 6 个并行任务约 30 分钟）
 - **总产物**：15.4 MB Ghidra 反编译 + 6.7 MB ILSpy 反编译 + 7 个工具 shim + 完整文档

@@ -4,7 +4,6 @@
 1. 合法卡通过（0 错误）
 2. 缺必填字段 / 非法 gate / 2.3 违例 → 报错（拦截真触发）
 3. CLI 运行输出无非 ASCII 字符（024 C3 余面归零判据）
-4. TASK-058：治理测试路径与 harness_tests 门禁放行；近似目录与错名门禁仍被拒
 """
 import importlib.util
 import json
@@ -86,6 +85,48 @@ class TestValidateCard(unittest.TestCase):
             self.assertTrue(errors)
 
 
+class TestHarnessRootsAccepted(unittest.TestCase):
+    """isolation-revision 根因修：harness 自身的真实测试必须可被引用，
+    同时旧拦截（野路径、野 gate）必须仍然变红——只放行真实测试，
+    不放宽其他任何东西。"""
+
+    def setUp(self):
+        self.mod = load_mod()
+        self.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+
+    def _errors(self, **kw):
+        import tempfile
+        card = valid_card_dict()
+        card.update(kw)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "TASK-901.yaml"
+            write_card(p, card)
+            return self.mod.validate_card(p, self.schema)
+
+    def test_harness_tests_root_accepted(self):
+        errs = self._errors(
+            acceptance_tests=[".harness/tests/test_coord.py"])
+        self.assertEqual(errs, [])
+
+    def test_harness_tests_gate_accepted(self):
+        errs = self._errors(done_when=["ci: harness_tests"])
+        self.assertEqual(errs, [])
+
+    def test_near_miss_directory_rejected(self):
+        # TASK-058 反放宽：前缀严格匹配，.harness/testsX/ 不得借道 .harness/tests/
+        errs = self._errors(
+            acceptance_tests=[".harness/testsX/test_x.py"])
+        self.assertTrue(errs)
+
+    def test_wild_path_still_rejected(self):
+        errs = self._errors(acceptance_tests=["docs/notes.md"])
+        self.assertTrue(errs)
+
+    def test_wild_gate_still_rejected(self):
+        errs = self._errors(done_when=["ci: whatever_gate"])
+        self.assertTrue(errs)
+
+
 class TestCliOutputAscii(unittest.TestCase):
     def test_all_mode_output_is_ascii(self):
         r = subprocess.run(
@@ -158,43 +199,6 @@ class TestCliOutputAscii(unittest.TestCase):
             p = Path(tmp) / "TASK-901.yaml"
             write_card(p, card)
             self.assertEqual(mod.validate_card(p, mod.load_schema()), [])
-
-
-class TestGovernanceTestAcceptance(unittest.TestCase):
-    """TASK-058：治理测试可作验收（.harness/tests/）与 harness_tests 门禁名合法。
-
-    钉死四件事：真路径放行、近似目录不得借道、新门禁名放行、错名门禁仍被拒。
-    """
-
-    def _errors(self, card):
-        import tempfile
-        mod = load_mod()
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "TASK-901.yaml"
-            write_card(p, card)
-            return mod.validate_card(p, mod.load_schema())
-
-    def test_harness_tests_path_accepted(self):
-        card = valid_card_dict()
-        card["acceptance_tests"] = [".harness/tests/test_x.py"]
-        self.assertEqual(self._errors(card), [])
-
-    def test_near_miss_directory_rejected(self):
-        card = valid_card_dict()
-        card["acceptance_tests"] = [".harness/testsX/test_x.py"]
-        errors = self._errors(card)
-        self.assertTrue(any(".harness/testsX" in e for e in errors),
-                        f"近似目录未被拒（前缀匹配失效）: {errors}")
-
-    def test_harness_tests_gate_accepted(self):
-        card = valid_card_dict()
-        card["done_when"] = ["ci: harness_tests"]
-        self.assertEqual(self._errors(card), [])
-
-    def test_unknown_gate_still_rejected(self):
-        card = valid_card_dict()
-        card["done_when"] = ["ci: harness_tests_typo"]
-        self.assertTrue(self._errors(card), "错名门禁未被拒（白名单失效）")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 待批准（L2-A 期间草拟；需架构师签字）
 
 ## 背景
-`LnkCollector_src/` 是 **netcoreapp3.1 反编译对照源**（见 `docs/superpowers/plans/2026-09-17-industrial-platform-phase0.md`）。
+`LnkCollector_src/` 是 **netcoreapp3.1 反编译对照源**（见 `docs/superpowers/plan/2026-09-17-industrial-platform-phase0.md`）。
 其源码是从 `CNC04/LnkCollector.dll` 反编译得到的，目标是为新工程（GenCollector）提供语义参考。
 
 反编译代码包含 9 处 `Thread.Sleep(1000)` 用于 1 秒间隔轮询（原始是同步 P/Invoke 调用的节奏控制）。
